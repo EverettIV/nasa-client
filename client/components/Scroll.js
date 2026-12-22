@@ -1,8 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { apiUrl, safeNasaUrl, safeFilename } from "../lib/api";
+import ApodLightbox from "./ApodLightbox";
+import { apiUrl, safeNasaUrl } from "../lib/api";
 import {
   APOD_PAGE_SIZE,
+  apodAltText,
+  apodDetailHref,
   feedMediaSrc,
   formatApodDate,
   mergeApodPages,
@@ -11,115 +14,58 @@ import {
   pageHasMore,
 } from "../lib/apodFeed";
 
-const SKELETON_COUNT = 3;
+const SKELETON_COUNT = 8;
 
 function ApodSkeleton() {
   return (
-    <article className="apod-post apod-post-skeleton" aria-hidden="true">
-      <div className="post-header">
-        <div className="avatar skeleton-block" />
-        <div className="post-heading">
-          <div className="skeleton-line short" />
-          <div className="skeleton-line shorter" />
-        </div>
+    <article className="apod-tile apod-tile-skeleton" aria-hidden="true">
+      <div className="tile-media skeleton-block" />
+      <div className="tile-body">
+        <div className="skeleton-line title" />
+        <div className="skeleton-line shorter" />
       </div>
-      <div className="skeleton-line title" />
-      <div className="media-frame skeleton-block" />
-      <div className="skeleton-line" />
-      <div className="skeleton-line" />
-      <div className="skeleton-line medium" />
     </article>
   );
 }
 
-function ApodPost({ item, priority }) {
-  const [expanded, setExpanded] = useState(false);
+function ApodTile({ item, priority, onZoom }) {
   const [imageFailed, setImageFailed] = useState(false);
   const src = feedMediaSrc(item, safeNasaUrl);
   const isVideo = item.media_type === "video";
-  const explanation = item.explanation || "";
-  const longCaption = explanation.length > 280;
-  const caption = !longCaption || expanded ? explanation : `${explanation.slice(0, 280).trim()}…`;
-  const credit = item.copyright && item.copyright !== "NASA" ? item.copyright : "NASA";
-
-  const handleDownload = () => {
-    if (!src) return;
-    const link = document.createElement("a");
-    link.href = src;
-    link.download = `${safeFilename(item.title)}.jpg`;
-    link.rel = "noopener";
-    link.target = "_blank";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const href = apodDetailHref(item.date);
+  const title = apodAltText(item);
 
   return (
-    <article className="apod-post" aria-labelledby={`apod-title-${item.date}`}>
-      <header className="post-header">
-        <img className="avatar" src="/images/nasa-icon.png" alt="" width={36} height={36} />
-        <div className="post-heading">
-          <p className="username">NASA APOD</p>
-          <time dateTime={item.date}>{formatApodDate(item.date)}</time>
-        </div>
-      </header>
-
-      <h2 className="post-title" id={`apod-title-${item.date}`}>
-        {item.title}
-      </h2>
-
-      <div className="media-frame">
-        {src && !imageFailed ? (
+    <article className="apod-tile" aria-labelledby={`apod-title-${item.date}`}>
+      {src && !imageFailed ? (
+        <button
+          className="tile-zoom"
+          type="button"
+          onClick={() => onZoom({ item, src })}
+          aria-label={`Zoom ${title}`}
+        >
           <img
-            className="post-media"
+            className="tile-media"
             src={src}
-            alt={item.title || "Astronomy Picture of the Day"}
+            alt={title}
             loading={priority ? "eager" : "lazy"}
             decoding="async"
             onError={() => setImageFailed(true)}
           />
-        ) : (
-          <div className="media-fallback" role="img" aria-label={item.title || "Media unavailable"}>
-            Media unavailable
-          </div>
-        )}
-        {isVideo ? <span className="media-badge">Video</span> : null}
-      </div>
-
-      <div className="post-actions">
-        <button
-          className="feed-btn"
-          type="button"
-          onClick={handleDownload}
-          disabled={!src || imageFailed}
-          aria-label={`Download ${item.title || "image"}`}
-        >
-          Download
+          {isVideo ? <span className="media-badge">Video</span> : null}
         </button>
-        {src ? (
-          <a className="feed-link" href={src} target="_blank" rel="noopener noreferrer">
-            Open full size
-          </a>
-        ) : null}
-      </div>
+      ) : (
+        <div className="tile-media media-fallback" role="img" aria-label={title}>
+          Media unavailable
+        </div>
+      )}
 
-      <div className="post-caption">
-        <p>
-          <span className="caption-author">NASA APOD</span> {caption}
-        </p>
-        {longCaption ? (
-          <button
-            className="caption-toggle"
-            type="button"
-            onClick={() => setExpanded((value) => !value)}
-            aria-expanded={expanded}
-          >
-            {expanded ? "Show less" : "more"}
-          </button>
-        ) : null}
-      </div>
-
-      <p className="post-credit">Credit: {credit}</p>
+      <Link className="tile-body" href={href}>
+        <h2 className="tile-title" id={`apod-title-${item.date}`}>
+          {item.title}
+        </h2>
+        <time dateTime={item.date}>{formatApodDate(item.date)}</time>
+      </Link>
     </article>
   );
 }
@@ -129,6 +75,7 @@ const Scroll = () => {
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(true);
+  const [lightbox, setLightbox] = useState(null);
   const sentinelRef = useRef(null);
   const inFlightRef = useRef(false);
   const pageRef = useRef(0);
@@ -217,54 +164,63 @@ const Scroll = () => {
           <p className="feed-kicker">NASA archive</p>
           <h1 className="content-header">Astronomy Picture Of The Day</h1>
           <p className="feed-lede">
-            A daily picture from the NASA archive, newest first. Look up a specific date from the{" "}
-            <Link href="/">home page</Link>.
+            Browse the NASA archive as a gallery, newest first. Open a tile for the full post, or zoom
+            an image to inspect it. Look up a specific date from the <Link href="/">home page</Link>.
           </p>
         </header>
 
-        <div className="feed-column" aria-live="polite">
+        <div className="feed-grid" aria-live="polite">
           {showInitialSkeletons
             ? Array.from({ length: SKELETON_COUNT }, (_, index) => <ApodSkeleton key={`skeleton-${index}`} />)
             : null}
 
           {posts.map((item, index) => (
-            <ApodPost key={item.id || item.date} item={item} priority={index < 2} />
+            <ApodTile
+              key={item.id || item.date}
+              item={item}
+              priority={index < 4}
+              onZoom={setLightbox}
+            />
           ))}
-
-          {showEmpty ? (
-            <div className="feed-state" role="status">
-              <h2>No archived pictures yet</h2>
-              <p>
-                The APOD archive is empty. You can still look up a picture by date on the{" "}
-                <Link href="/">home page</Link>.
-              </p>
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="feed-state feed-error" role="alert">
-              <p>{error}</p>
-              <button className="feed-btn" type="button" onClick={retry}>
-                Try again
-              </button>
-            </div>
-          ) : null}
-
-          {showLoadingMore ? (
-            <div className="feed-state" role="status">
-              Loading more pictures…
-            </div>
-          ) : null}
-
-          {showEnd ? (
-            <div className="feed-state feed-end" role="status">
-              You are caught up. No more pictures to load.
-            </div>
-          ) : null}
-
-          <div ref={sentinelRef} className="feed-sentinel" aria-hidden="true" />
         </div>
+
+        {showEmpty ? (
+          <div className="feed-state" role="status">
+            <h2>No archived pictures yet</h2>
+            <p>
+              The APOD archive is empty. You can still look up a picture by date on the{" "}
+              <Link href="/">home page</Link>.
+            </p>
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="feed-state feed-error" role="alert">
+            <p>{error}</p>
+            <button className="feed-btn" type="button" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        ) : null}
+
+        {showLoadingMore ? (
+          <div className="feed-state" role="status">
+            Loading more pictures…
+          </div>
+        ) : null}
+
+        {showEnd ? (
+          <div className="feed-state feed-end" role="status">
+            You are caught up. No more pictures to load.
+          </div>
+        ) : null}
+
+        <div ref={sentinelRef} className="feed-sentinel" aria-hidden="true" />
       </div>
+
+      {lightbox ? (
+        <ApodLightbox item={lightbox.item} src={lightbox.src} onClose={() => setLightbox(null)} />
+      ) : null}
     </div>
   );
 };

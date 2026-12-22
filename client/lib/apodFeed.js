@@ -1,5 +1,6 @@
-export const APOD_PAGE_SIZE = 8;
+export const APOD_PAGE_SIZE = 16;
 export const APOD_MAX_PAGE = 500;
+export const APOD_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function apodEntryKey(item) {
   if (!item || typeof item !== "object") return "";
@@ -35,11 +36,34 @@ export function nextFeedPage(currentPage) {
   return Math.min(page + 1, APOD_MAX_PAGE);
 }
 
+export function isApodDate(value) {
+  if (typeof value !== "string" || !APOD_DATE_RE.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (year < 1995 || year > 2100) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+export function apodDetailHref(date) {
+  return isApodDate(date) ? `/Apod/${date}` : "/Apod";
+}
+
+export function shiftApodDate(value, days) {
+  if (!isApodDate(value) || !Number.isInteger(days)) return "";
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  const next = date.toISOString().slice(0, 10);
+  return isApodDate(next) ? next : "";
+}
+
 export function formatApodDate(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return value || "";
+  if (!isApodDate(value)) return typeof value === "string" ? value : "";
   const [year, month, day] = value.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString("en-US", {
     timeZone: "UTC",
     month: "long",
@@ -48,7 +72,23 @@ export function formatApodDate(value) {
   });
 }
 
+export function normalizeApodRecord(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  if (!apodEntryKey(payload)) return null;
+  return payload;
+}
+
 export function feedMediaSrc(item, safeNasaUrl) {
   if (!item || typeof safeNasaUrl !== "function") return "";
   return safeNasaUrl(item.hdurl) || safeNasaUrl(item.url) || "";
+}
+
+export function apodCredit(item) {
+  if (!item || typeof item !== "object") return "NASA";
+  return item.copyright && item.copyright !== "NASA" ? item.copyright : "NASA";
+}
+
+export function apodAltText(item) {
+  if (!item || typeof item !== "object") return "Astronomy Picture of the Day";
+  return item.title || "Astronomy Picture of the Day";
 }

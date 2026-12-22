@@ -1,0 +1,143 @@
+@import "./Variables.scss";
+
+.ApodLightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(7, 17, 31, 0.82);
+  cursor: pointer;
+}
+
+.lightbox-dialog {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 1120px);
+  max-height: calc(100vh - 32px);
+  background: $stark-white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.lightbox-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(9, 51, 106, 0.12);
+
+  h2 {
+    margin: 0;
+    color: $black;
+    font-size: 1rem;
+    line-height: 1.35;
+    text-align: left;
+  }
+}
+
+.lightbox-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    width: auto;
+    height: auto;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 2px solid $primary-color;
+    border-radius: 999px;
+    background: $stark-white;
+    color: $primary-color;
+    font-size: 0.82rem;
+    font-weight: 700;
+    font-family: inherit;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: $primary-color;
+      color: $stark-white;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline: 3px solid rgba(9, 51, 106, 0.35);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.lightbox-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  max-height: calc(100vh - 180px);
+  overflow: auto;
+  background: #07111f;
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.lightbox-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 180px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transform-origin: center center;
+  user-select: none;
+}
+
+.lightbox-image.is-zoomed {
+  height: auto;
+  object-fit: contain;
+}
+
+.lightbox-hint {
+  margin: 0;
+  padding: 10px 14px 12px;
+  color: $primary-dark-color;
+  font-size: 0.78rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .ApodLightbox {
+    padding: 8px;
+  }
+
+  .lightbox-dialog {
+    width: 100%;
+    max-height: calc(100vh - 16px);
+    border-radius: 12px;
+  }
+
+  .lightbox-toolbar h2 {
+    width: 100%;
+  }
+}
