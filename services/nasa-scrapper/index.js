@@ -1,8 +1,8 @@
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs').promises;
+const { apodLookupUrl, presentLiveApod } = require('../../server/lib/apod');
 
-const apiKey = process.env.NASA_API_KEY || "";
 const ingestToken = process.env.INGEST_TOKEN || "";
 const apiBase = process.env.API_BASE_URL || "http://localhost:4017";
 
@@ -11,9 +11,11 @@ const CACHE_FILE = path.join(__dirname, 'processed_dates.json');
 
 // Create axios instances with keepAlive connections
 const nasaApi = axios.create({
-  baseURL: 'https://api.nasa.gov',
   timeout: 10000,
-  headers: {'Connection': 'keep-alive'},
+  headers: {
+    'Connection': 'keep-alive',
+    Accept: 'application/json',
+  },
   httpAgent: new (require('http').Agent)({ keepAlive: true }),
   httpsAgent: new (require('https').Agent)({ keepAlive: true })
 });
@@ -204,20 +206,26 @@ async function fetchAndStoreApodData(date, retryDelay = 2000, maxRetries = 3) {
   while (retries <= maxRetries) {
     try {
       console.log(`Fetching data for ${date} from NASA API...`);
-      
-      // Step 1: Fetch data from NASA APOD API
-      const response = await nasaApi.get(`/planetary/apod?date=${date}&api_key=${apiKey}`);
-      const apodData = response.data;
-      
-      // Add copyright field if missing
-      if (!apodData.copyright) {
-        apodData.copyright = 'NASA';
+
+      const lookup = apodLookupUrl(date);
+      if (!lookup) {
+        console.warn(`Skipping ${date}: Invalid date`);
+        return false;
       }
-      
+
+      // Step 1: Fetch data from NASA APOD WordPress API
+      const response = await nasaApi.get(lookup);
+      const apodData = presentLiveApod(response.data);
+
+      if (!apodData) {
+        console.warn(`Skipping ${date}: Unexpected NASA response`);
+        return false;
+      }
+
       // Check for other required fields
       const requiredFields = ['date', 'explanation', 'hdurl', 'media_type', 'service_version', 'title', 'url'];
       const missingFields = requiredFields.filter(field => !apodData[field]);
-      
+
       if (missingFields.length > 0) {
         console.warn(`Skipping ${date}: Missing required fields: ${missingFields.join(', ')}`);
         return false;
@@ -297,8 +305,8 @@ function getStartDate() {
 // Main function
 async function main() {
   try {
-    if (!apiKey || !ingestToken) {
-      console.error("NASA_API_KEY and INGEST_TOKEN are required");
+    if (!ingestToken) {
+      console.error("INGEST_TOKEN is required");
       process.exit(1);
     }
     // Get start date from command line or use default

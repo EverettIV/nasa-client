@@ -1,4 +1,5 @@
-const { isRealDate, asPlainString, toNasaHttps, isSafeHttpsUrl } = require("../lib/security");
+const { isRealDate, asPlainString, toNasaHttps } = require("../lib/security");
+const { apodLookupUrl, unwrapApodPayload, presentLiveApod } = require("../lib/apod");
 
 const NASA_ORIGIN = "https://api.nasa.gov";
 
@@ -6,12 +7,7 @@ function apiKey() {
   return process.env.NASA_API_KEY || "DEMO_KEY";
 }
 
-async function nasaFetch(pathname, searchParams) {
-  const url = new URL(pathname, NASA_ORIGIN);
-  for (const [key, value] of Object.entries(searchParams || {})) {
-    url.searchParams.set(key, value);
-  }
-  url.searchParams.set("api_key", apiKey());
+async function fetchJson(url) {
   const response = await fetch(url, {
     headers: { accept: "application/json" },
     signal: AbortSignal.timeout(12000),
@@ -22,26 +18,13 @@ async function nasaFetch(pathname, searchParams) {
   return { ok: true, data: await response.json() };
 }
 
-function presentLiveApod(data) {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  const date = asPlainString(data.date, 10);
-  const title = asPlainString(data.title, 300);
-  const explanation = asPlainString(data.explanation, 8000);
-  const mediaType = asPlainString(data.media_type, 20);
-  if (!isRealDate(date) || !title || !explanation || !mediaType) return null;
-  const body = {
-    date,
-    title,
-    explanation,
-    media_type: mediaType,
-    copyright: asPlainString(data.copyright, 500) || "NASA",
-    service_version: asPlainString(data.service_version, 20) || "",
-  };
-  const url = toNasaHttps(data.url) || (isSafeHttpsUrl(data.url) ? data.url.trim() : "");
-  const hdurl = toNasaHttps(data.hdurl) || (isSafeHttpsUrl(data.hdurl) ? data.hdurl.trim() : "");
-  if (url) body.url = url;
-  if (hdurl) body.hdurl = hdurl;
-  return body;
+async function nasaFetch(pathname, searchParams) {
+  const url = new URL(pathname, NASA_ORIGIN);
+  for (const [key, value] of Object.entries(searchParams || {})) {
+    url.searchParams.set(key, value);
+  }
+  url.searchParams.set("api_key", apiKey());
+  return fetchJson(url);
 }
 
 exports.apodByDate = async (req, res) => {
@@ -49,10 +32,14 @@ exports.apodByDate = async (req, res) => {
     return res.status(400).json({ error: "Invalid date. Use YYYY-MM-DD" });
   }
   try {
-    const result = await nasaFetch("/planetary/apod", { date: req.query.date });
+    const lookup = apodLookupUrl(req.query.date);
+    const result = await fetchJson(lookup);
     if (!result.ok) return res.status(result.status).json({ error: "NASA APOD request failed" });
-    const body = presentLiveApod(result.data);
-    if (!body) return res.status(502).json({ error: "Unexpected NASA response" });
+    const record = unwrapApodPayload(result.data, req.query.date);
+    const body = presentLiveApod(record);
+    if (!body || body.date !== req.query.date) {
+      return res.status(502).json({ error: "Unexpected NASA response" });
+    }
     return res.json(body);
   } catch (err) {
     console.error("APOD proxy failed");
