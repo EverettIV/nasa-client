@@ -1,166 +1,268 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
 import { apiUrl, safeNasaUrl, safeFilename } from "../lib/api";
+import {
+  APOD_PAGE_SIZE,
+  feedMediaSrc,
+  formatApodDate,
+  mergeApodPages,
+  nextFeedPage,
+  normalizeApodPage,
+  pageHasMore,
+} from "../lib/apodFeed";
 
-const Scroll = () => {
-  const [images, setImages] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const observer = useRef();
-  const loadingRef = useRef(false);
-  const pageRef = useRef(0);
-  const hasMoreRef = useRef(true);
+const SKELETON_COUNT = 3;
 
-  const loadMore = useCallback(async () => {
-    if (loadingRef.current || !hasMoreRef.current) return;
-    loadingRef.current = true;
-    setLoading(true);
-    const pageToLoad = pageRef.current;
-    try {
-      const response = await fetch(apiUrl(`/api/apod/read?page=${pageToLoad}&limit=10`));
-      if (!response.ok) throw new Error("request failed");
-      const data = await response.json();
-      if (!Array.isArray(data) || data.length === 0) {
-        hasMoreRef.current = false;
-        setHasMore(false);
-        return;
-      }
-      pageRef.current = pageToLoad + 1;
-      const imageEntries = data.filter(
-        (item) => item && item.media_type === "image" && safeNasaUrl(item.hdurl)
-      );
-      setImages((prevImages) => {
-        const combined = [...prevImages, ...imageEntries];
-        const unique = Array.from(new Map(combined.map((item) => [item.date, item])).values());
-        return unique.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-      });
-      if (data.length < 10) {
-        hasMoreRef.current = false;
-        setHasMore(false);
-      }
-    } catch {
-      hasMoreRef.current = false;
-      setHasMore(false);
-    } finally {
-      loadingRef.current = false;
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadMore();
-  }, [loadMore]);
-
-  const lastImageElementRef = useCallback(
-    (node) => {
-      if (loading) return;
-      if (observer.current) observer.current.disconnect();
-      observer.current = new IntersectionObserver((entries) => {
-        if (entries[0].isIntersecting && hasMoreRef.current) loadMore();
-      });
-      if (node) observer.current.observe(node);
-    },
-    [loading, loadMore]
+function ApodSkeleton() {
+  return (
+    <article className="apod-post apod-post-skeleton" aria-hidden="true">
+      <div className="post-header">
+        <div className="avatar skeleton-block" />
+        <div className="post-heading">
+          <div className="skeleton-line short" />
+          <div className="skeleton-line shorter" />
+        </div>
+      </div>
+      <div className="skeleton-line title" />
+      <div className="media-frame skeleton-block" />
+      <div className="skeleton-line" />
+      <div className="skeleton-line" />
+      <div className="skeleton-line medium" />
+    </article>
   );
+}
 
-  const handleDownload = (e, imageUrl, title) => {
-    e.stopPropagation();
-    const src = safeNasaUrl(imageUrl);
+function ApodPost({ item, priority }) {
+  const [expanded, setExpanded] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const src = feedMediaSrc(item, safeNasaUrl);
+  const isVideo = item.media_type === "video";
+  const explanation = item.explanation || "";
+  const longCaption = explanation.length > 280;
+  const caption = !longCaption || expanded ? explanation : `${explanation.slice(0, 280).trim()}…`;
+  const credit = item.copyright && item.copyright !== "NASA" ? item.copyright : "NASA";
+
+  const handleDownload = () => {
     if (!src) return;
     const link = document.createElement("a");
     link.href = src;
-    link.download = `${safeFilename(title)}.jpg`;
+    link.download = `${safeFilename(item.title)}.jpg`;
     link.rel = "noopener";
+    link.target = "_blank";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  const openModal = (image) => {
-    setSelectedImage(image);
-    setModalOpen(true);
-    document.body.style.overflow = "hidden";
-  };
+  return (
+    <article className="apod-post" aria-labelledby={`apod-title-${item.date}`}>
+      <header className="post-header">
+        <img className="avatar" src="/images/nasa-icon.png" alt="" width={36} height={36} />
+        <div className="post-heading">
+          <p className="username">NASA APOD</p>
+          <time dateTime={item.date}>{formatApodDate(item.date)}</time>
+        </div>
+      </header>
 
-  const closeModal = () => {
-    setModalOpen(false);
-    setSelectedImage(null);
-    document.body.style.overflow = "auto";
-  };
+      <h2 className="post-title" id={`apod-title-${item.date}`}>
+        {item.title}
+      </h2>
 
-  useEffect(() => {
-    const handleEsc = (e) => {
-      if (e.key === "Escape") closeModal();
-    };
-    window.addEventListener("keydown", handleEsc);
-    return () => window.removeEventListener("keydown", handleEsc);
+      <div className="media-frame">
+        {src && !imageFailed ? (
+          <img
+            className="post-media"
+            src={src}
+            alt={item.title || "Astronomy Picture of the Day"}
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <div className="media-fallback" role="img" aria-label={item.title || "Media unavailable"}>
+            Media unavailable
+          </div>
+        )}
+        {isVideo ? <span className="media-badge">Video</span> : null}
+      </div>
+
+      <div className="post-actions">
+        <button
+          className="feed-btn"
+          type="button"
+          onClick={handleDownload}
+          disabled={!src || imageFailed}
+          aria-label={`Download ${item.title || "image"}`}
+        >
+          Download
+        </button>
+        {src ? (
+          <a className="feed-link" href={src} target="_blank" rel="noopener noreferrer">
+            Open full size
+          </a>
+        ) : null}
+      </div>
+
+      <div className="post-caption">
+        <p>
+          <span className="caption-author">NASA APOD</span> {caption}
+        </p>
+        {longCaption ? (
+          <button
+            className="caption-toggle"
+            type="button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+          >
+            {expanded ? "Show less" : "more"}
+          </button>
+        ) : null}
+      </div>
+
+      <p className="post-credit">Credit: {credit}</p>
+    </article>
+  );
+}
+
+const Scroll = () => {
+  const [posts, setPosts] = useState([]);
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState("");
+  const [hasMore, setHasMore] = useState(true);
+  const sentinelRef = useRef(null);
+  const inFlightRef = useRef(false);
+  const pageRef = useRef(0);
+  const hasMoreRef = useRef(true);
+  const abortRef = useRef(null);
+  const pausedRef = useRef(false);
+
+  const loadMore = useCallback(async () => {
+    if (inFlightRef.current || !hasMoreRef.current || pausedRef.current) return;
+    inFlightRef.current = true;
+    pausedRef.current = false;
+    setError("");
+    setStatus((current) => (current === "ready" || current === "error" ? "loading-more" : "loading"));
+
+    const pageToLoad = pageRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const response = await fetch(
+        apiUrl(`/api/apod/read?page=${pageToLoad}&limit=${APOD_PAGE_SIZE}`),
+        { signal: controller.signal }
+      );
+      if (!response.ok) throw new Error("request failed");
+      const payload = await response.json();
+      const pageItems = normalizeApodPage(payload);
+
+      setPosts((current) => mergeApodPages(current, pageItems));
+      pageRef.current = nextFeedPage(pageToLoad);
+
+      if (!pageHasMore(pageItems, APOD_PAGE_SIZE) || pageRef.current > 500) {
+        hasMoreRef.current = false;
+        setHasMore(false);
+      }
+
+      setStatus("ready");
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      pausedRef.current = true;
+      setError("Could not load more pictures. Check the connection and try again.");
+      setStatus("error");
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
+      inFlightRef.current = false;
+    }
   }, []);
 
-  const selectedSrc = selectedImage ? safeNasaUrl(selectedImage.hdurl) : "";
+  useEffect(() => {
+    loadMore();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, [loadMore]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || status === "loading") return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0] && entries[0].isIntersecting && !pausedRef.current) loadMore();
+      },
+      { root: null, rootMargin: "800px 0px", threshold: 0 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadMore, status, posts.length]);
+
+  const retry = () => {
+    if (inFlightRef.current) return;
+    pausedRef.current = false;
+    hasMoreRef.current = true;
+    setHasMore(true);
+    loadMore();
+  };
+
+  const showInitialSkeletons = status === "loading" && posts.length === 0;
+  const showEmpty = status === "ready" && posts.length === 0;
+  const showEnd = status === "ready" && posts.length > 0 && !hasMore;
+  const showLoadingMore = status === "loading-more";
 
   return (
     <div className="Scroll">
-      <div className="container">
-        <h1 className="content-header">Astronomy Picture Of The Day</h1>
-        <div className="image-grid">
-          {images.map((image, index) => {
-            const src = safeNasaUrl(image.hdurl);
-            if (!src) return null;
-            const isLastElement = index === images.length - 1;
-            return (
-              <div
-                className="image-container"
-                key={image.date}
-                ref={isLastElement ? lastImageElementRef : null}
-                onClick={() => openModal(image)}
-              >
-                <div className="image-wrapper">
-                  <img className="nasa-img" src={src} alt={image.title} />
-                  <div className="date-indicator">{image.date}</div>
-                  <button
-                    className="download-btn"
-                    onClick={(e) => handleDownload(e, src, image.title)}
-                    aria-label="Download image"
-                    type="button"
-                  />
-                  <div className="image-overlay">
-                    <h3 className="title-overlay">{image.title}</h3>
-                    <p className="date-overlay">{image.date}</p>
-                  </div>
-                </div>
-                <div className="image-info">
-                  <h2 className="title">{image.title}</h2>
-                  <p className="date">{image.date}</p>
-                  <p className="explanation">{image.explanation}</p>
-                </div>
-              </div>
-            );
-          })}
-          {loading && <div className="loading">Loading more images...</div>}
-          {!hasMore && <div className="end-message">No more images to load</div>}
-        </div>
-        <div className={`modal ${modalOpen ? "open" : ""}`} onClick={closeModal}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            {selectedImage && selectedSrc ? (
-              <>
-                <button className="modal-close" onClick={closeModal} type="button">
-                  ×
-                </button>
-                <img className="modal-img" src={selectedSrc} alt={selectedImage.title} />
-                <h2 className="modal-title">{selectedImage.title}</h2>
-                <p className="modal-date">{selectedImage.date}</p>
-                <p className="modal-explanation">{selectedImage.explanation}</p>
-                <button
-                  className="download-btn"
-                  onClick={(e) => handleDownload(e, selectedSrc, selectedImage.title)}
-                  style={{ position: "absolute", bottom: "20px", right: "20px" }}
-                  aria-label="Download image"
-                  type="button"
-                />
-              </>
-            ) : null}
-          </div>
+      <div className="feed-shell">
+        <header className="feed-intro">
+          <p className="feed-kicker">NASA archive</p>
+          <h1 className="content-header">Astronomy Picture Of The Day</h1>
+          <p className="feed-lede">
+            A daily picture from the NASA archive, newest first. Look up a specific date from the{" "}
+            <Link href="/">home page</Link>.
+          </p>
+        </header>
+
+        <div className="feed-column" aria-live="polite">
+          {showInitialSkeletons
+            ? Array.from({ length: SKELETON_COUNT }, (_, index) => <ApodSkeleton key={`skeleton-${index}`} />)
+            : null}
+
+          {posts.map((item, index) => (
+            <ApodPost key={item.id || item.date} item={item} priority={index < 2} />
+          ))}
+
+          {showEmpty ? (
+            <div className="feed-state" role="status">
+              <h2>No archived pictures yet</h2>
+              <p>
+                The APOD archive is empty. You can still look up a picture by date on the{" "}
+                <Link href="/">home page</Link>.
+              </p>
+            </div>
+          ) : null}
+
+          {error ? (
+            <div className="feed-state feed-error" role="alert">
+              <p>{error}</p>
+              <button className="feed-btn" type="button" onClick={retry}>
+                Try again
+              </button>
+            </div>
+          ) : null}
+
+          {showLoadingMore ? (
+            <div className="feed-state" role="status">
+              Loading more pictures…
+            </div>
+          ) : null}
+
+          {showEnd ? (
+            <div className="feed-state feed-end" role="status">
+              You are caught up. No more pictures to load.
+            </div>
+          ) : null}
+
+          <div ref={sentinelRef} className="feed-sentinel" aria-hidden="true" />
         </div>
       </div>
     </div>
