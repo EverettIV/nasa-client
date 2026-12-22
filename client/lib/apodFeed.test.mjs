@@ -2,13 +2,19 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   APOD_PAGE_SIZE,
+  apodAltText,
+  apodCredit,
+  apodDetailHref,
   apodEntryKey,
   feedMediaSrc,
   formatApodDate,
+  isApodDate,
   mergeApodPages,
   nextFeedPage,
   normalizeApodPage,
+  normalizeApodRecord,
   pageHasMore,
+  shiftApodDate,
 } from "./apodFeed.js";
 
 describe("APOD feed pagination helpers", () => {
@@ -65,6 +71,31 @@ describe("APOD feed pagination helpers", () => {
   it("formats APOD dates in UTC so the calendar day does not shift", () => {
     assert.equal(formatApodDate("2026-12-21"), "December 21, 2026");
     assert.equal(formatApodDate("not-a-date"), "not-a-date");
+  });
+
+  it("accepts real APOD calendar dates and builds stable detail routes", () => {
+    assert.equal(isApodDate("2026-12-21"), true);
+    assert.equal(isApodDate("1995-06-16"), true);
+    assert.equal(isApodDate("2026-02-29"), false);
+    assert.equal(isApodDate("1994-12-31"), false);
+    assert.equal(isApodDate("2026-13-01"), false);
+    assert.equal(isApodDate("not-a-date"), false);
+    assert.equal(apodDetailHref("2026-12-21"), "/Apod/2026-12-21");
+    assert.equal(apodDetailHref("nope"), "/Apod");
+    assert.equal(shiftApodDate("2026-12-21", -1), "2026-12-20");
+    assert.equal(shiftApodDate("2026-01-01", -1), "2025-12-31");
+    assert.equal(shiftApodDate("1995-01-01", -1), "");
+    assert.equal(isApodDate("1995-06-15"), true);
+  });
+
+  it("normalizes a single APOD record and labels credit and alt text", () => {
+    assert.equal(normalizeApodRecord({ date: "2026-12-21", title: "One" }).title, "One");
+    assert.equal(normalizeApodRecord([{ date: "2026-12-21" }]), null);
+    assert.equal(normalizeApodRecord({ title: "missing key" }), null);
+    assert.equal(apodCredit({ copyright: "Jane Doe" }), "Jane Doe");
+    assert.equal(apodCredit({ copyright: "NASA" }), "NASA");
+    assert.equal(apodAltText({ title: "NGC 1365" }), "NGC 1365");
+    assert.equal(apodAltText({}), "Astronomy Picture of the Day");
   });
 
   it("prefers a safe hdurl and falls back to url", () => {

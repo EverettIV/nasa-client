@@ -4,14 +4,14 @@
   margin-top: 110px;
   margin-bottom: 75px;
   min-height: 55vh;
-  padding: 0 12px 24px;
+  padding: 0 16px 24px;
 
   @media (max-width: 900px) {
     margin-top: 100px;
   }
 
   .feed-shell {
-    width: min(100%, 614px);
+    width: min(100%, 1280px);
     margin: 0 auto;
   }
 
@@ -38,7 +38,7 @@
 
   .feed-lede {
     margin: 0 auto;
-    max-width: 36rem;
+    max-width: 42rem;
     color: $light-black;
     font-size: 0.95rem;
     font-weight: 400;
@@ -50,13 +50,16 @@
     }
   }
 
-  .feed-column {
-    display: flex;
-    flex-direction: column;
-    gap: 22px;
+  .feed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 16px;
   }
 
-  .apod-post {
+  .apod-tile {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
     background: $sharp-glass;
     border: 1px solid rgba(9, 51, 106, 0.12);
     border-radius: 16px;
@@ -65,63 +68,24 @@
     text-align: left;
   }
 
-  .post-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px 8px;
-  }
-
-  .avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    object-fit: cover;
-    background: $stark-white;
-    border: 1px solid rgba(9, 51, 106, 0.18);
-  }
-
-  .post-heading {
-    min-width: 0;
-  }
-
-  .username {
-    margin: 0;
-    color: $primary-color;
-    font-size: 0.92rem;
-    font-weight: 700;
-    line-height: 1.2;
-  }
-
-  time {
-    display: block;
-    color: $primary-dark-color;
-    font-size: 0.78rem;
-    font-weight: 400;
-  }
-
-  .post-title {
-    margin: 0;
-    padding: 0 14px 10px;
-    color: $black;
-    font-size: 1.05rem;
-    font-weight: 700;
-    line-height: 1.35;
-  }
-
-  .media-frame {
+  .tile-zoom {
     position: relative;
-    width: 100%;
-    aspect-ratio: 4 / 5;
-    background: #07111f;
-    overflow: hidden;
-  }
-
-  .post-media {
     display: block;
     width: 100%;
-    height: 100%;
-    object-fit: contain;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #07111f;
+    cursor: zoom-in;
+  }
+
+  .tile-media {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
     background: #07111f;
   }
 
@@ -129,9 +93,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    height: 100%;
-    color: $white;
+    color: $stark-white;
     font-weight: 600;
   }
 
@@ -149,17 +111,37 @@
     text-transform: uppercase;
   }
 
-  .post-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px 4px;
+  .tile-body {
+    display: block;
+    padding: 12px 14px 14px;
+    color: inherit;
+    text-decoration: none;
   }
 
-  .feed-btn,
-  .caption-toggle,
-  .feed-link {
-    font-family: inherit;
+  .tile-title {
+    margin: 0 0 6px;
+    color: $black;
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .tile-body time {
+    color: $primary-dark-color;
+    font-size: 0.78rem;
+    font-weight: 400;
+  }
+
+  .tile-body:hover .tile-title,
+  .tile-body:focus-visible .tile-title {
+    color: $primary-color;
+  }
+
+  .tile-zoom:focus-visible,
+  .tile-body:focus-visible,
+  .feed-btn:focus-visible {
+    outline: 3px solid rgba(9, 51, 106, 0.35);
+    outline-offset: 2px;
   }
 
   .feed-btn {
@@ -174,81 +156,13 @@
     font-size: 0.85rem;
     font-weight: 700;
     line-height: 1.2;
+    font-family: inherit;
 
     &:hover:not(:disabled),
     &:focus-visible {
       background: $primary-color;
       color: $stark-white;
     }
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    &:focus-visible {
-      outline: 3px solid rgba(9, 51, 106, 0.35);
-      outline-offset: 2px;
-    }
-  }
-
-  .feed-link {
-    color: $primary-color;
-    font-size: 0.85rem;
-    font-weight: 700;
-    text-decoration: none;
-
-    &:hover,
-    &:focus-visible {
-      text-decoration: underline;
-    }
-
-    &:focus-visible {
-      outline: 3px solid rgba(9, 51, 106, 0.35);
-      outline-offset: 2px;
-    }
-  }
-
-  .post-caption {
-    padding: 8px 14px 0;
-    color: $black;
-    font-size: 0.92rem;
-    font-weight: 400;
-    line-height: 1.55;
-
-    p {
-      margin: 0;
-    }
-  }
-
-  .caption-author {
-    font-weight: 700;
-    margin-right: 6px;
-  }
-
-  .caption-toggle {
-    width: auto;
-    height: auto;
-    margin-top: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: $primary-dark-color;
-    font-size: 0.88rem;
-    font-weight: 700;
-
-    &:focus-visible {
-      outline: 3px solid rgba(9, 51, 106, 0.35);
-      outline-offset: 2px;
-    }
-  }
-
-  .post-credit {
-    margin: 0;
-    padding: 8px 14px 14px;
-    color: $primary-dark-color;
-    font-size: 0.8rem;
-    font-weight: 400;
   }
 
   .feed-state {
@@ -287,7 +201,7 @@
     height: 1px;
   }
 
-  .apod-post-skeleton {
+  .apod-tile-skeleton {
     pointer-events: none;
   }
 
@@ -300,36 +214,18 @@
 
   .skeleton-line {
     height: 12px;
-    margin: 10px 14px;
+    margin: 10px 0 0;
     border-radius: 999px;
   }
 
-  .skeleton-line.short {
-    width: 38%;
-    margin: 0 0 6px;
+  .skeleton-line.title {
+    width: 82%;
+    height: 16px;
+    margin-top: 0;
   }
 
   .skeleton-line.shorter {
-    width: 28%;
-    margin: 0;
-  }
-
-  .skeleton-line.title {
-    width: 72%;
-    height: 16px;
-  }
-
-  .skeleton-line.medium {
-    width: 54%;
-    margin-bottom: 16px;
-  }
-
-  .apod-post-skeleton .media-frame {
-    margin: 0;
-  }
-
-  .apod-post-skeleton .avatar {
-    border: 0;
+    width: 42%;
   }
 }
 
@@ -351,20 +247,19 @@
 
 @media (max-width: 640px) {
   .Scroll {
-    padding: 0 0 24px;
+    padding: 0 10px 24px;
 
-    .feed-intro {
-      padding: 0 14px;
+    .feed-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
     }
 
-    .apod-post {
-      border-radius: 0;
-      border-left: 0;
-      border-right: 0;
+    .apod-tile {
+      border-radius: 12px;
     }
 
-    .media-frame {
-      aspect-ratio: 1 / 1;
+    .tile-title {
+      font-size: 0.86rem;
     }
   }
 }
