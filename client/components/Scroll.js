@@ -1,18 +1,19 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import ApodLightbox from "./ApodLightbox";
+import ApodVideoPlayer from "./ApodVideoPlayer";
 import { apiUrl, safeNasaUrl } from "../lib/api";
 import {
   APOD_PAGE_SIZE,
   apodAltText,
   apodDetailHref,
-  feedMediaSrc,
   formatApodDate,
   mergeApodPages,
   nextFeedPage,
   normalizeApodPage,
   pageHasMore,
 } from "../lib/apodFeed";
+import { apodImageSrc } from "../lib/apodVideo";
 
 const SKELETON_COUNT = 8;
 
@@ -30,14 +31,19 @@ function ApodSkeleton() {
 
 function ApodTile({ item, priority, onZoom }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const src = feedMediaSrc(item, safeNasaUrl);
+  const src = apodImageSrc(item, safeNasaUrl);
   const isVideo = item.media_type === "video";
   const href = apodDetailHref(item.date);
   const title = apodAltText(item);
 
   return (
     <article className="apod-tile" aria-labelledby={`apod-title-${item.date}`}>
-      {src && !imageFailed ? (
+      {isVideo ? (
+        <div className="tile-video">
+          <ApodVideoPlayer item={item} compact />
+          <span className="media-badge">Video</span>
+        </div>
+      ) : src && !imageFailed ? (
         <button
           className="tile-zoom"
           type="button"
@@ -52,7 +58,6 @@ function ApodTile({ item, priority, onZoom }) {
             decoding="async"
             onError={() => setImageFailed(true)}
           />
-          {isVideo ? <span className="media-badge">Video</span> : null}
         </button>
       ) : (
         <div className="tile-media media-fallback" role="img" aria-label={title}>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ApodDownloadButton from "./ApodDownloadButton";
+import ApodVideoPlayer from "./ApodVideoPlayer";
 import { apodAltText } from "../lib/apodFeed";
 import { clampZoom, pinchZoom, pointerDistance, stepZoom, ZOOM_MAX, ZOOM_MIN } from "../lib/apodZoom";
 
@@ -17,6 +18,7 @@ export default function ApodLightbox({ item, src, onClose }) {
   const pinchRef = useRef(null);
   const [zoom, setZoom] = useState(ZOOM_MIN);
   const title = apodAltText(item);
+  const isVideo = Boolean(item && item.media_type === "video");
 
   const close = useCallback(() => {
     onClose();
@@ -38,17 +40,17 @@ export default function ApodLightbox({ item, src, onClose }) {
         close();
         return;
       }
-      if (event.key === "+" || event.key === "=") {
+      if (!isVideo && (event.key === "+" || event.key === "=")) {
         event.preventDefault();
         setZoom((value) => stepZoom(value, 1));
         return;
       }
-      if (event.key === "-" || event.key === "_") {
+      if (!isVideo && (event.key === "-" || event.key === "_")) {
         event.preventDefault();
         setZoom((value) => stepZoom(value, -1));
         return;
       }
-      if (event.key === "0") {
+      if (!isVideo && event.key === "0") {
         event.preventDefault();
         setZoom(ZOOM_MIN);
         return;
@@ -73,7 +75,7 @@ export default function ApodLightbox({ item, src, onClose }) {
       document.body.style.overflow = originalOverflow;
       if (previous && typeof previous.focus === "function") previous.focus();
     };
-  }, [close]);
+  }, [close, isVideo]);
 
   const onPointerDown = (event) => {
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -97,11 +99,16 @@ export default function ApodLightbox({ item, src, onClose }) {
     if (pointersRef.current.size < 2) pinchRef.current = null;
   };
 
-  if (!item || !src) return null;
+  if (!item || (!isVideo && !src)) return null;
 
   return (
     <div className="ApodLightbox" role="presentation">
-      <button className="lightbox-backdrop" type="button" aria-label="Close image viewer" onClick={close} />
+      <button
+        className="lightbox-backdrop"
+        type="button"
+        aria-label={isVideo ? "Close video viewer" : "Close image viewer"}
+        onClick={close}
+      />
       <div
         className="lightbox-dialog"
         role="dialog"
@@ -112,51 +119,68 @@ export default function ApodLightbox({ item, src, onClose }) {
         <div className="lightbox-toolbar">
           <h2 id="apod-lightbox-title">{title}</h2>
           <div className="lightbox-controls">
-            <button
-              type="button"
-              onClick={() => setZoom((value) => stepZoom(value, -1))}
-              disabled={zoom <= ZOOM_MIN}
-              aria-label="Zoom out"
-            >
-              Zoom out
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoom((value) => stepZoom(value, 1))}
-              disabled={zoom >= ZOOM_MAX}
-              aria-label="Zoom in"
-            >
-              Zoom in
-            </button>
-            <button type="button" onClick={() => setZoom(ZOOM_MIN)} disabled={zoom === ZOOM_MIN} aria-label="Reset zoom">
-              Reset
-            </button>
+            {isVideo ? null : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setZoom((value) => stepZoom(value, -1))}
+                  disabled={zoom <= ZOOM_MIN}
+                  aria-label="Zoom out"
+                >
+                  Zoom out
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setZoom((value) => stepZoom(value, 1))}
+                  disabled={zoom >= ZOOM_MAX}
+                  aria-label="Zoom in"
+                >
+                  Zoom in
+                </button>
+                <button type="button" onClick={() => setZoom(ZOOM_MIN)} disabled={zoom === ZOOM_MIN} aria-label="Reset zoom">
+                  Reset
+                </button>
+              </>
+            )}
             <ApodDownloadButton item={item} src={src} />
-            <button ref={closeRef} type="button" onClick={close} aria-label="Close image viewer">
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={close}
+              aria-label={isVideo ? "Close video viewer" : "Close image viewer"}
+            >
               Close
             </button>
           </div>
         </div>
         <div
           className="lightbox-stage"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endPointer}
-          onPointerCancel={endPointer}
+          onPointerDown={isVideo ? undefined : onPointerDown}
+          onPointerMove={isVideo ? undefined : onPointerMove}
+          onPointerUp={isVideo ? undefined : endPointer}
+          onPointerCancel={isVideo ? undefined : endPointer}
         >
-          <img
-            className={`lightbox-image${zoom > ZOOM_MIN ? " is-zoomed" : ""}`}
-            src={src}
-            alt={title}
-            style={
-              zoom > ZOOM_MIN
-                ? { width: `${clampZoom(zoom) * 100}%`, maxWidth: "none", maxHeight: "none" }
-                : undefined
-            }
-            draggable="false"
-          />
+          {isVideo ? (
+            <ApodVideoPlayer item={item} />
+          ) : (
+            <img
+              className={`lightbox-image${zoom > ZOOM_MIN ? " is-zoomed" : ""}`}
+              src={src}
+              alt={title}
+              style={
+                zoom > ZOOM_MIN
+                  ? { width: `${clampZoom(zoom) * 100}%`, maxWidth: "none", maxHeight: "none" }
+                  : undefined
+              }
+              draggable="false"
+            />
+          )}
         </div>
-        <p className="lightbox-hint">Use zoom controls, pinch, or the keyboard: plus, minus, 0 to reset, Escape to close.</p>
+        <p className="lightbox-hint">
+          {isVideo
+            ? "Use the video controls to play, pause, or seek. Escape closes the viewer."
+            : "Use zoom controls, pinch, or the keyboard: plus, minus, 0 to reset, Escape to close."}
+        </p>
       </div>
     </div>
   );

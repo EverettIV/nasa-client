@@ -4,16 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import ApodDownloadButton from "../../components/ApodDownloadButton";
 import ApodLightbox from "../../components/ApodLightbox";
+import ApodVideoPlayer from "../../components/ApodVideoPlayer";
 import { safeNasaUrl } from "../../lib/api";
 import { fetchApodByDate, detailRouteDate } from "../../lib/apodDetail";
 import {
   apodAltText,
   apodCredit,
-  feedMediaSrc,
   formatApodDate,
   isApodDate,
   shiftApodDate,
 } from "../../lib/apodFeed";
+import { apodImageSrc } from "../../lib/apodVideo";
 
 export default function ApodDetailPage() {
   const router = useRouter();
@@ -62,7 +63,7 @@ export default function ApodDetailPage() {
     return () => controller.abort();
   }, [router.isReady, date]);
 
-  const src = item ? feedMediaSrc(item, safeNasaUrl) : "";
+  const src = item ? apodImageSrc(item, safeNasaUrl) : "";
   const title = item ? item.title : "APOD";
   const previousDate = isApodDate(date) ? shiftApodDate(date, -1) : "";
   const nextDate = isApodDate(date) ? shiftApodDate(date, 1) : "";
@@ -114,7 +115,9 @@ export default function ApodDetailPage() {
             </header>
 
             <div className="detail-media">
-              {src && !imageFailed ? (
+              {isVideo ? (
+                <ApodVideoPlayer item={item} />
+              ) : src && !imageFailed ? (
                 <button
                   className="detail-zoom"
                   type="button"
@@ -141,7 +144,7 @@ export default function ApodDetailPage() {
                 src={!imageFailed ? src : ""}
                 className="feed-btn"
               />
-              {src && !imageFailed ? (
+              {!isVideo && src && !imageFailed ? (
                 <a className="feed-link" href={src} target="_blank" rel="noopener noreferrer">
                   Open full size
                 </a>
@@ -157,7 +160,7 @@ export default function ApodDetailPage() {
         ) : null}
       </div>
 
-      {lightboxOpen && item && src ? (
+      {lightboxOpen && item && src && !isVideo ? (
         <ApodLightbox item={item} src={src} onClose={() => setLightboxOpen(false)} />
       ) : null}
     </div>

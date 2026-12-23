@@ -6,6 +6,7 @@ const {
   apodLookupUrl,
   unwrapApodPayload,
   presentLiveApod,
+  extractVideoUrl,
 } = require("../lib/apod");
 
 const wordpressImage = {
@@ -72,6 +73,35 @@ describe("APOD WordPress mapping", () => {
     );
     assert.equal(match.title, wordpressImage.title);
     assert.equal(unwrapApodPayload({ date: "2026-12-22", title: "Other" }, "2026-12-21"), null);
+  });
+
+  it("extracts a NASA MP4 from video HTML and keeps the poster image", () => {
+    const body = presentLiveApod({
+      date: "2026-12-09",
+      title: "Gaia Discovers Thousands of Potential Exoplanets",
+      media_type: "video",
+      explanation: "A video of the Milky Way.",
+      copyright: "ESA/Gaia/DPAC",
+      url: "https://science.nasa.gov/image-article/apod-2026-december-9-gaia-discovers-thousands-of-potential-exoplanets/",
+      hdurl: "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.jpg",
+      basic_html:
+        '<video controls><source src="https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.mp4" type="video/mp4"></video>',
+    });
+    assert.equal(
+      body.hdurl,
+      "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.jpg"
+    );
+    assert.equal(body.url, body.hdurl);
+    assert.equal(
+      body.video_url,
+      "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.mp4"
+    );
+    assert.equal(
+      extractVideoUrl({
+        basic_html: '<source src="https://www.youtube.com/embed/abc">',
+      }),
+      ""
+    );
   });
 
   it("truncates long HTML copyright text to the stored field limit", () => {

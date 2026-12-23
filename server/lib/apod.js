@@ -4,6 +4,8 @@ const APOD_ORIGIN = "https://science.nasa.gov";
 const APOD_PATH_PREFIX = "/wp-json/wp/v2/apod-basic/";
 const SERVICE_VERSION = "v2";
 const IMAGE_EXT_RE = /\.(avif|bmp|gif|jpe?g|png|tiff?|webp)$/i;
+const VIDEO_EXT_RE = /\.(mp4|webm|ogg|ogv|mov)$/i;
+const HTML_VIDEO_SRC_RE = /<(?:source|video)\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
 
 const NAMED_ENTITIES = {
   amp: "&",
@@ -73,6 +75,34 @@ function isImageFileUrl(value) {
   }
 }
 
+function isVideoFileUrl(value) {
+  const href = safeMediaUrl(value);
+  if (!href) return false;
+  try {
+    return VIDEO_EXT_RE.test(new URL(href).pathname);
+  } catch {
+    return false;
+  }
+}
+
+function extractVideoUrl(data) {
+  if (!data || typeof data !== "object") return "";
+  const candidates = [data.video_url, data.url, data.hdurl];
+  const html = typeof data.basic_html === "string" ? data.basic_html : "";
+  if (html) {
+    HTML_VIDEO_SRC_RE.lastIndex = 0;
+    let match = HTML_VIDEO_SRC_RE.exec(html);
+    while (match) {
+      candidates.push(match[1]);
+      match = HTML_VIDEO_SRC_RE.exec(html);
+    }
+  }
+  for (const candidate of candidates) {
+    if (isVideoFileUrl(candidate)) return safeMediaUrl(candidate);
+  }
+  return "";
+}
+
 function unwrapApodPayload(data, expectedDate) {
   if (!isRealDate(expectedDate)) return null;
   if (Array.isArray(data)) {
@@ -94,6 +124,7 @@ function presentLiveApod(data) {
 
   const hdurl = isImageFileUrl(data.hdurl) ? safeMediaUrl(data.hdurl) : "";
   const imageUrl = hdurl || (isImageFileUrl(data.url) ? safeMediaUrl(data.url) : "");
+  const videoUrl = mediaType === "video" ? extractVideoUrl(data) : "";
   const body = {
     date,
     title,
@@ -104,6 +135,11 @@ function presentLiveApod(data) {
   };
   if (imageUrl) body.url = imageUrl;
   if (hdurl || imageUrl) body.hdurl = hdurl || imageUrl;
+  if (videoUrl) {
+    body.video_url = videoUrl;
+    if (!body.url) body.url = videoUrl;
+    if (!body.hdurl) body.hdurl = videoUrl;
+  }
   return body;
 }
 
@@ -117,4 +153,6 @@ module.exports = {
   unwrapApodPayload,
   presentLiveApod,
   isImageFileUrl,
+  isVideoFileUrl,
+  extractVideoUrl,
 };

@@ -35,29 +35,38 @@ export function apodDownloadFilename(item, url) {
 }
 
 export function resolveApodDownload(item, displayedSrc, safeUrl = safeNasaUrl) {
-  const url = apodDownloadUrl(item, displayedSrc, safeUrl);
   const isVideo = Boolean(item && item.media_type === "video");
+  if (isVideo) {
+    return {
+      ok: false,
+      url: "",
+      filename: "",
+      poster: true,
+      label: "Image download unavailable",
+      reason: "video",
+      title: "Video posts cannot be downloaded with the image download button.",
+    };
+  }
+  const url = apodDownloadUrl(item, displayedSrc, safeUrl);
   if (!url) {
     return {
       ok: false,
       url: "",
       filename: "",
-      poster: isVideo,
-      label: isVideo ? "Image download unavailable" : "Download image",
-      reason: isVideo ? "video" : "missing",
-      title: isVideo
-        ? "This video post has no downloadable image."
-        : "No image URL is available to download.",
+      poster: false,
+      label: "Download image",
+      reason: "missing",
+      title: "No image URL is available to download.",
     };
   }
   return {
     ok: true,
     url,
     filename: apodDownloadFilename(item, url),
-    poster: isVideo,
-    label: isVideo ? "Download poster image" : "Download image",
+    poster: false,
+    label: "Download image",
     reason: "",
-    title: isVideo ? "Download the poster image for this video post" : "Download image",
+    title: "Download image",
   };
 }
 

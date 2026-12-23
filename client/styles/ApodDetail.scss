@@ -116,6 +116,36 @@
     background: #07111f;
   }
 
+  .apod-video,
+  .apod-video-player {
+    display: block;
+    width: 100%;
+    background: #07111f;
+  }
+
+  .apod-video-player {
+    max-height: 78vh;
+  }
+
+  .apod-video-fallback {
+    padding: 16px;
+    color: $stark-white;
+    text-align: left;
+  }
+
+  .apod-video-fallback img {
+    display: block;
+    width: 100%;
+    max-height: 78vh;
+    object-fit: contain;
+    margin-bottom: 12px;
+  }
+
+  .apod-video-fallback a {
+    color: $stark-white;
+    font-weight: 700;
+  }
+
   .media-fallback {
     display: flex;
     align-items: center;

@@ -91,14 +91,14 @@ describe("APOD download helpers", () => {
     assert.equal(safeNasaUrl("https://evil.example/x.jpg"), "");
   });
 
-  it("disables image download for videos without a poster and labels poster downloads", () => {
+  it("disables the image download action for video posts", () => {
     const missing = resolveApodDownload(
       { date: "2026-12-09", title: "Gaia", media_type: "video", url: "https://www.youtube.com/embed/abc" },
       ""
     );
     assert.equal(missing.ok, false);
     assert.equal(missing.reason, "video");
-    assert.match(missing.title, /no downloadable image/i);
+    assert.match(missing.title, /cannot be downloaded/i);
 
     const poster = resolveApodDownload(
       {
@@ -107,12 +107,14 @@ describe("APOD download helpers", () => {
         media_type: "video",
         hdurl: "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.jpg",
         url: "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.jpg",
+        video_url:
+          "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/aurora_variable_planetary_transits_offset_4K.mp4",
       },
       ""
     );
-    assert.equal(poster.ok, true);
-    assert.equal(poster.poster, true);
-    assert.equal(poster.label, "Download poster image");
+    assert.equal(poster.ok, false);
+    assert.equal(poster.reason, "video");
+    assert.equal(poster.label, "Image download unavailable");
   });
 
   it("downloads a fetched blob when CORS permits", async () => {

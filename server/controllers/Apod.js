@@ -8,12 +8,15 @@ const {
   toNasaHttps,
   isSafeHttpsUrl,
 } = require("../lib/security");
+const { isVideoFileUrl } = require("../lib/apod");
 
 function present(doc) {
   if (!doc) return null;
   const hdurl = toNasaHttps(doc.hdurl) || (isSafeHttpsUrl(doc.hdurl) ? doc.hdurl : "");
   const url = toNasaHttps(doc.url) || (isSafeHttpsUrl(doc.url) ? doc.url : "");
-  return {
+  const storedVideo = toNasaHttps(doc.video_url) || (isSafeHttpsUrl(doc.video_url) ? doc.video_url : "");
+  const videoUrl = storedVideo || (doc.media_type === "video" && isVideoFileUrl(url) ? url : "");
+  const body = {
     id: String(doc._id),
     copyright: doc.copyright,
     date: doc.date,
@@ -24,6 +27,8 @@ function present(doc) {
     title: doc.title,
     url,
   };
+  if (videoUrl) body.video_url = videoUrl;
+  return body;
 }
 
 function readApodBody(body) {
@@ -38,23 +43,25 @@ function readApodBody(body) {
   const serviceVersion = asPlainString(body.service_version, 20);
   const hdurl = normalizeUrl(body.hdurl);
   const url = normalizeUrl(body.url);
+  const videoUrl = body.video_url ? normalizeUrl(body.video_url) : "";
   if (!isRealDate(date)) return { error: "Invalid date" };
   if (!title || !explanation || !mediaType || !serviceVersion || !hdurl || !url) {
     return { error: "Missing or invalid fields" };
   }
   if (mediaType !== "image" && mediaType !== "video") return { error: "Invalid media type" };
-  return {
-    value: {
-      copyright,
-      date,
-      explanation,
-      hdurl,
-      media_type: mediaType,
-      service_version: serviceVersion,
-      title,
-      url,
-    },
+  if (body.video_url && !videoUrl) return { error: "Invalid video URL" };
+  const value = {
+    copyright,
+    date,
+    explanation,
+    hdurl,
+    media_type: mediaType,
+    service_version: serviceVersion,
+    title,
+    url,
   };
+  if (videoUrl) value.video_url = videoUrl;
+  return { value };
 }
 
 function sendWriteError(res, err) {

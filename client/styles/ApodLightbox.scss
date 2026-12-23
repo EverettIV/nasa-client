@@ -130,6 +130,27 @@
   object-fit: contain;
 }
 
+.lightbox-stage .apod-video,
+.lightbox-stage .apod-video-player {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 180px);
+  background: #07111f;
+}
+
+.lightbox-stage .apod-video-fallback {
+  padding: 16px;
+  color: #fff;
+  text-align: left;
+}
+
+.lightbox-stage .apod-video-fallback img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 240px);
+  margin: 0 auto 12px;
+}
+
 .lightbox-hint {
   margin: 0;
   padding: 10px 14px 12px;
