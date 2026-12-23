@@ -141,9 +141,22 @@
 
   .detail-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 14px 18px 4px;
+  }
+
+  .apod-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .apod-download-error {
+    color: $red;
+    font-size: 0.8rem;
+    font-weight: 600;
   }
 
   .feed-btn {

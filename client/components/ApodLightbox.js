@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import ApodDownloadButton from "./ApodDownloadButton";
 import { apodAltText } from "../lib/apodFeed";
 import { clampZoom, pinchZoom, pointerDistance, stepZoom, ZOOM_MAX, ZOOM_MIN } from "../lib/apodZoom";
 
@@ -130,6 +131,7 @@ export default function ApodLightbox({ item, src, onClose }) {
             <button type="button" onClick={() => setZoom(ZOOM_MIN)} disabled={zoom === ZOOM_MIN} aria-label="Reset zoom">
               Reset
             </button>
+            <ApodDownloadButton item={item} src={src} />
             <button ref={closeRef} type="button" onClick={close} aria-label="Close image viewer">
               Close
             </button>

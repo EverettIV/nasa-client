@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
+import ApodDownloadButton from "../../components/ApodDownloadButton";
 import ApodLightbox from "../../components/ApodLightbox";
-import { safeNasaUrl, safeFilename } from "../../lib/api";
+import { safeNasaUrl } from "../../lib/api";
 import { fetchApodByDate, detailRouteDate } from "../../lib/apodDetail";
 import {
   apodAltText,
@@ -66,18 +67,6 @@ export default function ApodDetailPage() {
   const previousDate = isApodDate(date) ? shiftApodDate(date, -1) : "";
   const nextDate = isApodDate(date) ? shiftApodDate(date, 1) : "";
   const isVideo = item && item.media_type === "video";
-
-  const handleDownload = () => {
-    if (!src) return;
-    const link = document.createElement("a");
-    link.href = src;
-    link.download = `${safeFilename(item.title)}.jpg`;
-    link.rel = "noopener";
-    link.target = "_blank";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   return (
     <div className="ApodDetail">
@@ -147,10 +136,12 @@ export default function ApodDetailPage() {
             </div>
 
             <div className="detail-actions">
-              <button className="feed-btn" type="button" onClick={handleDownload} disabled={!src || imageFailed}>
-                Download
-              </button>
-              {src ? (
+              <ApodDownloadButton
+                item={item}
+                src={!imageFailed ? src : ""}
+                className="feed-btn"
+              />
+              {src && !imageFailed ? (
                 <a className="feed-link" href={src} target="_blank" rel="noopener noreferrer">
                   Open full size
                 </a>
