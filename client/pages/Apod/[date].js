@@ -2,17 +2,19 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
+import ApodDownloadButton from "../../components/ApodDownloadButton";
 import ApodLightbox from "../../components/ApodLightbox";
-import { safeNasaUrl, safeFilename } from "../../lib/api";
+import ApodVideoPlayer from "../../components/ApodVideoPlayer";
+import { safeNasaUrl } from "../../lib/api";
 import { fetchApodByDate, detailRouteDate } from "../../lib/apodDetail";
 import {
   apodAltText,
   apodCredit,
-  feedMediaSrc,
   formatApodDate,
   isApodDate,
   shiftApodDate,
 } from "../../lib/apodFeed";
+import { apodImageSrc } from "../../lib/apodVideo";
 
 export default function ApodDetailPage() {
   const router = useRouter();
@@ -61,23 +63,11 @@ export default function ApodDetailPage() {
     return () => controller.abort();
   }, [router.isReady, date]);
 
-  const src = item ? feedMediaSrc(item, safeNasaUrl) : "";
+  const src = item ? apodImageSrc(item, safeNasaUrl) : "";
   const title = item ? item.title : "APOD";
   const previousDate = isApodDate(date) ? shiftApodDate(date, -1) : "";
   const nextDate = isApodDate(date) ? shiftApodDate(date, 1) : "";
   const isVideo = item && item.media_type === "video";
-
-  const handleDownload = () => {
-    if (!src) return;
-    const link = document.createElement("a");
-    link.href = src;
-    link.download = `${safeFilename(item.title)}.jpg`;
-    link.rel = "noopener";
-    link.target = "_blank";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
 
   return (
     <div className="ApodDetail">
@@ -125,7 +115,9 @@ export default function ApodDetailPage() {
             </header>
 
             <div className="detail-media">
-              {src && !imageFailed ? (
+              {isVideo ? (
+                <ApodVideoPlayer item={item} />
+              ) : src && !imageFailed ? (
                 <button
                   className="detail-zoom"
                   type="button"
@@ -147,10 +139,12 @@ export default function ApodDetailPage() {
             </div>
 
             <div className="detail-actions">
-              <button className="feed-btn" type="button" onClick={handleDownload} disabled={!src || imageFailed}>
-                Download
-              </button>
-              {src ? (
+              <ApodDownloadButton
+                item={item}
+                src={!imageFailed ? src : ""}
+                className="feed-btn"
+              />
+              {!isVideo && src && !imageFailed ? (
                 <a className="feed-link" href={src} target="_blank" rel="noopener noreferrer">
                   Open full size
                 </a>
@@ -166,7 +160,7 @@ export default function ApodDetailPage() {
         ) : null}
       </div>
 
-      {lightboxOpen && item && src ? (
+      {lightboxOpen && item && src && !isVideo ? (
         <ApodLightbox item={item} src={src} onClose={() => setLightboxOpen(false)} />
       ) : null}
     </div>

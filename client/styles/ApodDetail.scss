@@ -116,6 +116,36 @@
     background: #07111f;
   }
 
+  .apod-video,
+  .apod-video-player {
+    display: block;
+    width: 100%;
+    background: #07111f;
+  }
+
+  .apod-video-player {
+    max-height: 78vh;
+  }
+
+  .apod-video-fallback {
+    padding: 16px;
+    color: $stark-white;
+    text-align: left;
+  }
+
+  .apod-video-fallback img {
+    display: block;
+    width: 100%;
+    max-height: 78vh;
+    object-fit: contain;
+    margin-bottom: 12px;
+  }
+
+  .apod-video-fallback a {
+    color: $stark-white;
+    font-weight: 700;
+  }
+
   .media-fallback {
     display: flex;
     align-items: center;
@@ -141,9 +171,22 @@
 
   .detail-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     padding: 14px 18px 4px;
+  }
+
+  .apod-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .apod-download-error {
+    color: $red;
+    font-size: 0.8rem;
+    font-weight: 600;
   }
 
   .feed-btn {

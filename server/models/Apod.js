@@ -10,6 +10,7 @@ const ApodSchema = new mongoose.Schema(
     service_version: { type: String, required: true, maxlength: 20 },
     title: { type: String, required: true, maxlength: 300 },
     url: { type: String, required: true, maxlength: 2000 },
+    video_url: { type: String, maxlength: 2000 },
   },
   { timestamps: true, versionKey: false }
 );

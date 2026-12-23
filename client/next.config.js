@@ -12,7 +12,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://*.nasa.gov https://*.jpl.nasa.gov https://*.gsfc.nasa.gov",
   "media-src 'self' https://images-assets.nasa.gov https://*.nasa.gov",
-  `connect-src 'self' ${apiUrl} https://apinasa.everettdeleon.com https://images-api.nasa.gov https://images-assets.nasa.gov`,
+  `connect-src 'self' ${apiUrl} https://apinasa.everettdeleon.com https://images-api.nasa.gov https://images-assets.nasa.gov https://*.nasa.gov https://*.jpl.nasa.gov https://*.gsfc.nasa.gov`,
 ].join("; ");
 
 /** @type {import('next').NextConfig} */

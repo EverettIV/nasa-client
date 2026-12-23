@@ -57,7 +57,20 @@
 .lightbox-controls {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+
+  .apod-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .apod-download-error {
+    color: $red;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
 
   button {
     width: auto;
@@ -115,6 +128,27 @@
 .lightbox-image.is-zoomed {
   height: auto;
   object-fit: contain;
+}
+
+.lightbox-stage .apod-video,
+.lightbox-stage .apod-video-player {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 180px);
+  background: #07111f;
+}
+
+.lightbox-stage .apod-video-fallback {
+  padding: 16px;
+  color: #fff;
+  text-align: left;
+}
+
+.lightbox-stage .apod-video-fallback img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 240px);
+  margin: 0 auto 12px;
 }
 
 .lightbox-hint {
